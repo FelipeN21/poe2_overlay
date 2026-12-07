@@ -34,15 +34,21 @@
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <TextBlock x:Name="TxtNome" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"
                      ToolTip="Arraste para mover" />
-          <Button x:Name="BtnConfig" Grid.Column="1" Focusable="False" ToolTip="Configurações"
+          <Button x:Name="BtnCraftTopo" Grid.Column="1" Focusable="False" ToolTip="Crafter Helper (o que o item pode virar + melhores bases)"
+                  Content="Craft" FontSize="11.5" FontWeight="SemiBold"
+                  Padding="8,3" Margin="8,-2,0,0" VerticalAlignment="Top"
+                  Background="{DynamicResource CorSeparador}" BorderBrush="{DynamicResource CorBorda}" BorderThickness="1"
+                  Foreground="{DynamicResource CorDestaque}" />
+          <Button x:Name="BtnConfig" Grid.Column="2" Focusable="False" ToolTip="Configurações"
                   Content="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
-                  Padding="6,4" Margin="8,-4,0,0" VerticalAlignment="Top"
+                  Padding="6,4" Margin="4,-4,0,0" VerticalAlignment="Top"
                   Background="Transparent" BorderThickness="0" Foreground="{DynamicResource CorDetalhe}" />
           <!-- X: esconde o overlay (igual Esc). Sair do programa é pela bandeja. -->
-          <Button x:Name="BtnFechar" Grid.Column="2" Focusable="False" ToolTip="Fechar (Esc)"
+          <Button x:Name="BtnFechar" Grid.Column="3" Focusable="False" ToolTip="Fechar (Esc)"
                   Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
                   Padding="6,4" Margin="2,-4,-6,0" VerticalAlignment="Top"
                   Background="Transparent" BorderThickness="0" Foreground="{DynamicResource CorDetalhe}" />
@@ -96,6 +102,39 @@
           </StackPanel>
         </Border>
 
+        <!-- Crafter Helper: análise 100% local (0 ms) do item atual + guia das melhores bases para craftar. -->
+        <Border x:Name="PainelCraft" Visibility="Collapsed" Margin="0,10,0,0" Padding="12,10" CornerRadius="5"
+                BorderThickness="1" BorderBrush="{DynamicResource CorBorda}" Background="{DynamicResource CorSeparador}">
+          <StackPanel>
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Crafter Helper" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource CorDestaque}" VerticalAlignment="Center" />
+              <Button x:Name="BtnCraftFechar" Grid.Column="1" Content="Fechar" FontSize="11.5" Padding="8,2" Focusable="False" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+              <Button x:Name="BtnCraftItem" Content="Este Item" FontSize="12" Padding="10,3" Focusable="False" />
+              <Button x:Name="BtnCraftMelhores" Content="Melhores Bases" FontSize="12" Padding="10,3" Margin="6,0,0,0" Focusable="False" />
+              <Button x:Name="BtnCraftOmens" Content="Omens &amp; Regras" FontSize="12" Padding="10,3" Margin="6,0,0,0" Focusable="False" />
+            </StackPanel>
+            <StackPanel x:Name="PainelModoCraft" Orientation="Horizontal" Margin="0,6,0,0" Visibility="Collapsed">
+              <Button x:Name="BtnModoEconomico" Content="Econômico (League Start)" FontSize="11" Padding="8,2" Focusable="False" />
+              <Button x:Name="BtnModoEndgame" Content="Endgame (T1 / BiS)" FontSize="11" Padding="8,2" Margin="6,0,0,0" Focusable="False" />
+            </StackPanel>
+            <WrapPanel x:Name="PainelFiltrosCraft" Orientation="Horizontal" Margin="0,6,0,0" Visibility="Collapsed">
+              <Button x:Name="BtnCatTodos" Content="Todos" FontSize="11" Padding="7,2" Margin="0,0,5,0" Focusable="False" />
+              <Button x:Name="BtnCatArmas" Content="Armas" FontSize="11" Padding="7,2" Margin="0,0,5,0" Focusable="False" />
+              <Button x:Name="BtnCatArmaduras" Content="Armaduras" FontSize="11" Padding="7,2" Margin="0,0,5,0" Focusable="False" />
+              <Button x:Name="BtnCatJoias" Content="Joias" FontSize="11" Padding="7,2" Focusable="False" />
+            </WrapPanel>
+            <ScrollViewer MaxHeight="340" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" Focusable="False">
+              <StackPanel x:Name="ConteudoCraft" />
+            </ScrollViewer>
+          </StackPanel>
+        </Border>
+
         <Rectangle x:Name="Separador" Height="1" Fill="{DynamicResource CorSeparador}" Margin="0,12" />
 
         <!-- Resultado: preço grande + resumo + anúncios numa caixa à parte. -->
@@ -111,6 +150,8 @@
           <Button x:Name="BtnBuscar" Content="Buscar de novo" Focusable="False" Margin="0,0,8,6" />
           <Button x:Name="BtnDps" Content="Busca por DPS" Focusable="False" Margin="0,0,8,6" Visibility="Collapsed"
                   ToolTip="Procura armas com DPS parecido, considerando só os atributos que você escolher" />
+          <Button x:Name="BtnCraft" Content="Crafter Helper" Focusable="False" Margin="0,0,8,6"
+                  ToolTip="Mostra o que este item pode rolar pelo ilvl/base e as melhores bases para craftar" />
           <Button x:Name="BtnSite" Content="Abrir no site" Focusable="False" Margin="0,0,0,6" />
         </WrapPanel>
 

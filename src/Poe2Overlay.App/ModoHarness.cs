@@ -203,6 +203,9 @@ internal sealed class ModoHarness(AppOverlay app, string nomePipe) : IDisposable
             case "esconder":
                 app.Esconder();
                 return ("ok", false);
+            case "craft":
+                app.Janela.AlternarPainelCraft();
+                return ("ok", false);
             case "print":
                 app.Janela.SalvarPrint(argumento);
                 return ("ok", false);

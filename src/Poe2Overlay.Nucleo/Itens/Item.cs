@@ -25,6 +25,14 @@ public sealed record DanoArma(FaixaDano? Fisico, IReadOnlyList<FaixaDano> Elemen
     public double DpsQ20 => DpsFisicoQ20 + DpsElemental + DpsCaos;
 }
 
+// Defesas e requisitos lidos do item (usados pelo Crafter Helper para saber o tipo de base e pool de mods).
+public sealed record DefesasItem(int? Armadura, int? Evasao, int? EscudoEnergia)
+{
+    public bool TemAlguma => Armadura is > 0 || Evasao is > 0 || EscudoEnergia is > 0;
+}
+
+public sealed record RequisitosItem(int? Nivel, int? Forca, int? Destreza, int? Inteligencia);
+
 // Um item como o jogo descreve no Ctrl+C.
 public sealed record Item
 {
@@ -38,9 +46,18 @@ public sealed record Item
     public int? NivelItem { get; init; }
     public int? Pilha { get; init; }
     public int? Qualidade { get; init; }
+    public int? Sockets { get; init; }
     public bool Corrompido { get; init; }
     public bool DuasVezesCorrompido { get; init; }
     public bool NaoIdentificado { get; init; }
+    public bool Espelhado { get; init; }
+    public bool NaoModificavel { get; init; }
+
+    // Defesas, requisitos e contagem de prefixos/sufixos (quando vem da cópia avançada).
+    public DefesasItem? Defesas { get; init; }
+    public RequisitosItem? Requisitos { get; init; }
+    public int? Prefixos { get; init; }
+    public int? Sufixos { get; init; }
 
     // Só em armas de ataque (tem "Attacks per Second").
     public DanoArma? Arma { get; init; }

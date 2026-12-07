@@ -34,6 +34,7 @@ public static partial class ParserItem
         if (nomes.Count == 0) return null;
 
         var resto = secoes.Skip(1).SelectMany(s => s).ToList();
+        var (prefixos, sufixos) = ContarAfixos(secoes);
         return new Item
         {
             Classe = Valor(cabecalho, "Item Class: ") ?? "",
@@ -43,9 +44,16 @@ public static partial class ParserItem
             NivelItem = Numero(resto, ReNivel()),
             Pilha = Numero(resto, RePilha()),
             Qualidade = Numero(resto, ReQualidade()),
+            Sockets = ContarSockets(resto),
             Corrompido = resto.Contains("Corrupted") || resto.Contains("Twice Corrupted"),
             DuasVezesCorrompido = resto.Contains("Twice Corrupted"),
             NaoIdentificado = resto.Contains("Unidentified"),
+            Espelhado = resto.Contains("Mirrored"),
+            NaoModificavel = resto.Contains("Unmodifiable"),
+            Defesas = LerDefesas(resto),
+            Requisitos = LerRequisitos(resto),
+            Prefixos = prefixos,
+            Sufixos = sufixos,
             Arma = LerArma(resto),
             Mods = LerMods(secoes),
             TextoOriginal = texto,
@@ -151,7 +159,68 @@ public static partial class ParserItem
         return null;
     }
 
+    static DefesasItem? LerDefesas(List<string> linhas)
+    {
+        var arm = Numero(linhas, ReArmadura());
+        var eva = Numero(linhas, ReEvasao());
+        var es = Numero(linhas, ReEscudo());
+        return arm is not null || eva is not null || es is not null ? new DefesasItem(arm, eva, es) : null;
+    }
+
+    static int? ContarSockets(List<string> linhas)
+    {
+        var l = linhas.FirstOrDefault(x => x.StartsWith("Sockets: ", StringComparison.Ordinal));
+        if (l is null) return null;
+        return l["Sockets: ".Length..].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+    }
+
+    static RequisitosItem? LerRequisitos(List<string> linhas)
+    {
+        var nivel = Numero(linhas, ReReqNivel());
+        var str = Numero(linhas, ReReqForca());
+        var dex = Numero(linhas, ReReqDestreza());
+        var intel = Numero(linhas, ReReqInteligencia());
+
+        // Formato real do PoE2 numa linha: "Requires: Level 65, 121 (unmet) Int"
+        var reqLinha = linhas.FirstOrDefault(l => l.StartsWith("Requires: ", StringComparison.Ordinal));
+        if (reqLinha is not null)
+        {
+            nivel ??= Numero([reqLinha], ReReqInlineNivel());
+            str ??= Numero([reqLinha], ReReqInlineForca());
+            dex ??= Numero([reqLinha], ReReqInlineDestreza());
+            intel ??= Numero([reqLinha], ReReqInlineInteligencia());
+        }
+
+        return nivel is not null || str is not null || dex is not null || intel is not null
+            ? new RequisitosItem(nivel, str, dex, intel) : null;
+    }
+
+    // Conta cabeçalhos "{ Prefix Modifier ... }" e "{ Suffix Modifier ... }" da cópia avançada.
+    static (int? Prefixos, int? Sufixos) ContarAfixos(List<List<string>> secoes)
+    {
+        int p = 0, s = 0;
+        foreach (var secao in secoes)
+            foreach (var linha in secao)
+            {
+                if (!linha.StartsWith('{') || !linha.EndsWith('}')) continue;
+                if (linha.Contains("Prefix Modifier", StringComparison.Ordinal)) p++;
+                else if (linha.Contains("Suffix Modifier", StringComparison.Ordinal)) s++;
+            }
+        return p + s > 0 ? (p, s) : (null, null);
+    }
+
     [GeneratedRegex(@"^Item Level: (\d+)")] private static partial Regex ReNivel();
+    [GeneratedRegex(@"^Armour: (\d+)")] private static partial Regex ReArmadura();
+    [GeneratedRegex(@"^Evasion Rating: (\d+)")] private static partial Regex ReEvasao();
+    [GeneratedRegex(@"^Energy Shield: (\d+)")] private static partial Regex ReEscudo();
+    [GeneratedRegex(@"^Level: (\d+)")] private static partial Regex ReReqNivel();
+    [GeneratedRegex(@"^Str(?:ength)?: (\d+)")] private static partial Regex ReReqForca();
+    [GeneratedRegex(@"^Dex(?:terity)?: (\d+)")] private static partial Regex ReReqDestreza();
+    [GeneratedRegex(@"^Int(?:elligence)?: (\d+)")] private static partial Regex ReReqInteligencia();
+    [GeneratedRegex(@"Level (\d+)")] private static partial Regex ReReqInlineNivel();
+    [GeneratedRegex(@"(\d+)(?: \(unmet\))? Str\b")] private static partial Regex ReReqInlineForca();
+    [GeneratedRegex(@"(\d+)(?: \(unmet\))? Dex\b")] private static partial Regex ReReqInlineDestreza();
+    [GeneratedRegex(@"(\d+)(?: \(unmet\))? Int\b")] private static partial Regex ReReqInlineInteligencia();
     [GeneratedRegex(@"^Stack Size: ([\d,\.]+)/")] private static partial Regex RePilha();
     // "Quality: +20%" ou "Quality (Attribute Modifiers): +20%".
     [GeneratedRegex(@"^Quality(?: \([^)]*\))?: \+(\d+)%")] private static partial Regex ReQualidade();

@@ -11,6 +11,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Poe2Overlay.App.Win32;
 using Poe2Overlay.Nucleo.Busca;
+using Poe2Overlay.Nucleo.Craft;
 using Poe2Overlay.Nucleo.Itens;
 using Poe2Overlay.Nucleo.Precos;
 using Poe2Overlay.Nucleo.Trade;
@@ -92,6 +93,18 @@ public partial class JanelaOverlay : Window
         BtnDps.Click += (_, _) => BuscaPorDpsPedida?.Invoke();
         BtnDpsBuscar.Click += (_, _) => ConfirmarPainelDps(null);
         BtnDpsCancelar.Click += (_, _) => EsconderPainelDps();
+        BtnCraftTopo.Click += (_, _) => AlternarPainelCraft();
+        BtnCraft.Click += (_, _) => AlternarPainelCraft();
+        BtnCraftFechar.Click += (_, _) => EsconderPainelCraft();
+        BtnCraftItem.Click += (_, _) => MostrarAbaCraft("item");
+        BtnCraftMelhores.Click += (_, _) => MostrarAbaCraft("melhores");
+        BtnCraftOmens.Click += (_, _) => MostrarAbaCraft("omens");
+        BtnModoEconomico.Click += (_, _) => DefinirModoCraft(ModoCraft.Economico);
+        BtnModoEndgame.Click += (_, _) => DefinirModoCraft(ModoCraft.Endgame);
+        BtnCatTodos.Click += (_, _) => MostrarMelhoresBases("Todos");
+        BtnCatArmas.Click += (_, _) => MostrarMelhoresBases("Armas");
+        BtnCatArmaduras.Click += (_, _) => MostrarMelhoresBases("Armaduras");
+        BtnCatJoias.Click += (_, _) => MostrarMelhoresBases("Joias");
         PrepararArraste();
 
         MostrarBoasVindas();
@@ -323,6 +336,268 @@ public partial class JanelaOverlay : Window
         PainelDps.Visibility = Visibility.Collapsed;
         ListaMods.Visibility = ListaMods.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Reposicionar();
+    }
+
+    // ---- Crafter Helper (100% local, 0 ms) ----
+
+    string _categoriaCraft = "Todos";
+    ModoCraft _modoCraft = ModoCraft.Economico;
+
+    void DefinirModoCraft(ModoCraft modo)
+    {
+        _modoCraft = modo;
+        AtualizarBotoesModoCraft();
+        if (ItemAtual is not null) MostrarAnaliseCraft(ItemAtual);
+        Reposicionar();
+    }
+
+    void AtualizarBotoesModoCraft()
+    {
+        BtnModoEconomico.Opacity = _modoCraft == ModoCraft.Economico ? 1.0 : 0.55;
+        BtnModoEndgame.Opacity = _modoCraft == ModoCraft.Endgame ? 1.0 : 0.55;
+    }
+
+    public void AlternarPainelCraft()
+    {
+        if (PainelCraft.Visibility == Visibility.Visible)
+        {
+            EsconderPainelCraft();
+            return;
+        }
+        PainelDps.Visibility = Visibility.Collapsed;
+        ListaMods.Visibility = Visibility.Collapsed;
+        PainelCraft.Visibility = Visibility.Visible;
+        MostrarAbaCraft(ItemAtual is null ? "melhores" : "item");
+    }
+
+    public void EsconderPainelCraft()
+    {
+        if (PainelCraft.Visibility != Visibility.Visible) return;
+        PainelCraft.Visibility = Visibility.Collapsed;
+        ListaMods.Visibility = ListaMods.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Reposicionar();
+    }
+
+    void MostrarAbaCraft(string aba)
+    {
+        if (aba == "item" && ItemAtual is null) aba = "melhores";
+        BtnCraftItem.IsEnabled = ItemAtual is not null;
+        BtnCraftItem.Opacity = aba == "item" ? 1.0 : 0.6;
+        BtnCraftMelhores.Opacity = aba == "melhores" ? 1.0 : 0.6;
+        BtnCraftOmens.Opacity = aba == "omens" ? 1.0 : 0.6;
+        PainelModoCraft.Visibility = aba == "item" ? Visibility.Visible : Visibility.Collapsed;
+        PainelFiltrosCraft.Visibility = aba == "melhores" ? Visibility.Visible : Visibility.Collapsed;
+        AtualizarBotoesModoCraft();
+
+        switch (aba)
+        {
+            case "melhores": MostrarMelhoresBases(_categoriaCraft); break;
+            case "omens": MostrarGuiaOmens(); break;
+            default: MostrarAnaliseCraft(ItemAtual!); break;
+        }
+        Reposicionar();
+    }
+
+    void MostrarAnaliseCraft(Item item)
+    {
+        ConteudoCraft.Children.Clear();
+        var a = AssistenteCraft.Analisar(item, _modoCraft);
+
+        // Cabeçalho da base e perfil (classe + Armour/EV/ES + ilvl)
+        var ilvlTxt = a.NivelItem is { } n ? $"  ·  ilvl {n}" : "";
+        ConteudoCraft.Children.Add(TextoCraft($"{a.TituloBase}", 13.5, FontWeights.SemiBold, "CorTexto"));
+        ConteudoCraft.Children.Add(TextoCraft($"{a.PerfilBase}{ilvlTxt}", 11.5, FontWeights.Normal, "CorDetalhe", new Thickness(0, 1, 0, 6)));
+
+        // Veredito colorido
+        var corVeredito = a.Veredito switch
+        {
+            VereditoCraft.Excelente => CorFixa("#7EE09B"),
+            VereditoCraft.Bom => CorFixa("#F0CE78"),
+            VereditoCraft.BaixoIlvl => CorFixa("#F2A65A"),
+            _ => CorAviso,
+        };
+        var badge = new Border
+        {
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(8, 5, 8, 5),
+            Margin = new Thickness(0, 0, 0, 6),
+            BorderThickness = new Thickness(1),
+            BorderBrush = corVeredito,
+            Background = new SolidColorBrush(Color.FromArgb(0x22, ((SolidColorBrush)corVeredito).Color.R, ((SolidColorBrush)corVeredito).Color.G, ((SolidColorBrush)corVeredito).Color.B)),
+            Child = new TextBlock { Text = a.ResumoVeredito, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = corVeredito, TextWrapping = TextWrapping.Wrap },
+        };
+        ConteudoCraft.Children.Add(badge);
+
+        if (a.ResumoAfixos.Length > 0)
+            ConteudoCraft.Children.Add(TextoCraft(a.ResumoAfixos, 11.5, FontWeights.SemiBold, "CorSecundario", new Thickness(0, 0, 0, 3)));
+
+        if (a.OrcamentoEstimado is not null)
+            ConteudoCraft.Children.Add(TextoCraft($"Custo: {a.OrcamentoEstimado}", 11.5, FontWeights.Normal, "CorDestaque", new Thickness(0, 0, 0, 8)));
+
+        // Bloco dedicado: O QUE BUSCAR — PREFIXOS (Sinistral) vs SUFIXOS (Dextral)
+        if (a.PrefixosAlvo.Count > 0 || a.SufixosAlvo.Count > 0)
+        {
+            AdicionarBlocoLado("PREFIXOS para buscar  (Sinistral / Esquerda)", a.PrefixosAlvo);
+            AdicionarBlocoLado("SUFIXOS para buscar  (Dextral / Direita)", a.SufixosAlvo);
+        }
+
+        if (a.PassoAPasso.Count > 0)
+        {
+            ConteudoCraft.Children.Add(TextoCraft("Passo a passo do craft", 12, FontWeights.SemiBold, "CorDestaque", new Thickness(0, 6, 0, 4)));
+            foreach (var p in a.PassoAPasso)
+            {
+                var card = new Border
+                {
+                    CornerRadius = new CornerRadius(4),
+                    Padding = new Thickness(8, 6, 8, 6),
+                    Margin = new Thickness(0, 0, 0, 6),
+                    BorderThickness = new Thickness(p.EhPassoAtual ? 1.5 : 1),
+                };
+                if (p.EhPassoAtual)
+                {
+                    var destaque = CorFixa("#7EE09B");
+                    card.BorderBrush = destaque;
+                    card.Background = new SolidColorBrush(Color.FromArgb(0x1C, 0x7E, 0xE0, 0x9B));
+                }
+                else
+                {
+                    Cor(card, Border.BorderBrushProperty, "CorSeparador");
+                }
+
+                var sp = new StackPanel();
+                var tag = p.EhPassoAtual ? "  ◀ VOCÊ ESTÁ AQUI" : "";
+                var tituloPasso = new TextBlock
+                {
+                    Text = $"{p.Numero}. {p.Etapa}{tag}",
+                    FontSize = 12,
+                    FontWeight = FontWeights.SemiBold,
+                    TextWrapping = TextWrapping.Wrap,
+                };
+                if (p.EhPassoAtual) tituloPasso.Foreground = CorFixa("#7EE09B");
+                else Cor(tituloPasso, TextBlock.ForegroundProperty, "CorTexto");
+                sp.Children.Add(tituloPasso);
+
+                sp.Children.Add(TextoCraft($"Usar: {p.Moedas}", 11.5, FontWeights.SemiBold, "CorDestaque", new Thickness(0, 2, 0, 0)));
+                sp.Children.Add(TextoCraft($"Busque: {p.OQueBuscar}", 11.5, FontWeights.Normal, "CorMod", new Thickness(0, 2, 0, 0)));
+                if (p.Dica.Length > 0)
+                    sp.Children.Add(TextoCraft($"Dica: {p.Dica}", 11, FontWeights.Normal, "CorDetalhe", new Thickness(0, 2, 0, 0)));
+
+                card.Child = sp;
+                ConteudoCraft.Children.Add(card);
+            }
+        }
+
+        if (a.RestricoesBase.Count > 0)
+        {
+            ConteudoCraft.Children.Add(TextoCraft("Regras desta base", 12, FontWeights.SemiBold, "CorDestaque", new Thickness(0, 4, 0, 3)));
+            foreach (var r in a.RestricoesBase)
+                ConteudoCraft.Children.Add(TextoCraft($"• {r}", 11.5, FontWeights.Normal, "CorTexto", new Thickness(4, 1, 0, 2)));
+        }
+    }
+
+    void AdicionarBlocoLado(string titulo, IReadOnlyList<ModAlvo> mods)
+    {
+        if (mods.Count == 0) return;
+        var card = new Border
+        {
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(8, 6, 8, 6),
+            Margin = new Thickness(0, 0, 0, 6),
+            BorderThickness = new Thickness(1),
+        };
+        Cor(card, Border.BorderBrushProperty, "CorSeparador");
+        var sp = new StackPanel();
+        sp.Children.Add(TextoCraft(titulo, 11.5, FontWeights.SemiBold, "CorDestaque", new Thickness(0, 0, 0, 3)));
+        foreach (var m in mods)
+        {
+            var nota = m.Nota is null ? "" : $" — {m.Nota}";
+            var icone = m.Desbloqueado ? "✓" : "🔒";
+            var info = m.Desbloqueado ? $"[{m.Tag} · ilvl {m.IlvlMinimo}+]" : $"(pede ilvl {m.IlvlMinimo}+)";
+            var cor = m.Desbloqueado ? CorFixa("#9DE5B0") : CorFixa("#F2A65A");
+            sp.Children.Add(new TextBlock
+            {
+                Text = $"{icone} {m.Nome}  {info}{nota}",
+                FontSize = 11.5,
+                Foreground = cor,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(2, 1, 0, 1),
+            });
+        }
+        card.Child = sp;
+        ConteudoCraft.Children.Add(card);
+    }
+
+    void MostrarMelhoresBases(string categoria)
+    {
+        _categoriaCraft = categoria;
+        BtnCatTodos.Opacity = categoria == "Todos" ? 1.0 : 0.55;
+        BtnCatArmas.Opacity = categoria == "Armas" ? 1.0 : 0.55;
+        BtnCatArmaduras.Opacity = categoria == "Armaduras" ? 1.0 : 0.55;
+        BtnCatJoias.Opacity = categoria == "Joias" ? 1.0 : 0.55;
+
+        ConteudoCraft.Children.Clear();
+        var lista = categoria == "Todos"
+            ? AssistenteCraft.MelhoresAlvos
+            : AssistenteCraft.MelhoresAlvos.Where(x => x.Categoria == categoria).ToList();
+
+        foreach (var alvo in lista)
+        {
+            var card = new Border
+            {
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(8, 6, 8, 6),
+                Margin = new Thickness(0, 0, 0, 6),
+                BorderThickness = new Thickness(1),
+            };
+            Cor(card, Border.BorderBrushProperty, "CorSeparador");
+            var sp = new StackPanel();
+            sp.Children.Add(TextoCraft($"{alvo.Slot}   ·   ilvl {alvo.IlvlMinimo}+", 12.5, FontWeights.SemiBold, "CorDestaque"));
+            sp.Children.Add(TextoCraft($"Base: {alvo.MelhoresBases}", 11.5, FontWeights.Normal, "CorSecundario", new Thickness(0, 2, 0, 0)));
+            sp.Children.Add(TextoCraft($"Prefixos: {alvo.PrefixosIdeais}", 11.5, FontWeights.Normal, "CorMod", new Thickness(0, 2, 0, 0)));
+            sp.Children.Add(TextoCraft($"Sufixos: {alvo.SufixosIdeais}", 11.5, FontWeights.Normal, "CorTexto", new Thickness(0, 1, 0, 0)));
+            sp.Children.Add(TextoCraft($"Craft: {alvo.EssenciasECusto}", 11, FontWeights.Normal, "CorDetalhe", new Thickness(0, 2, 0, 0)));
+            card.Child = sp;
+            ConteudoCraft.Children.Add(card);
+        }
+        Reposicionar();
+    }
+
+    void MostrarGuiaOmens()
+    {
+        ConteudoCraft.Children.Clear();
+        foreach (var regra in AssistenteCraft.GuiaOmensERegras)
+        {
+            var card = new Border
+            {
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(8, 6, 8, 6),
+                Margin = new Thickness(0, 0, 0, 6),
+                BorderThickness = new Thickness(1),
+            };
+            Cor(card, Border.BorderBrushProperty, "CorSeparador");
+            var sp = new StackPanel();
+            sp.Children.Add(TextoCraft(regra.Titulo, 12, FontWeights.SemiBold, "CorDestaque"));
+            sp.Children.Add(TextoCraft(regra.Descricao, 11.5, FontWeights.Normal, "CorTexto", new Thickness(0, 2, 0, 0)));
+            sp.Children.Add(TextoCraft($"Quando usar: {regra.QuandoUsar}", 11, FontWeights.Normal, "CorMod", new Thickness(0, 2, 0, 0)));
+            card.Child = sp;
+            ConteudoCraft.Children.Add(card);
+        }
+        Reposicionar();
+    }
+
+    static TextBlock TextoCraft(string texto, double tamanho, FontWeight peso, string chaveCor, Thickness? margem = null)
+    {
+        var tb = new TextBlock { Text = texto, FontSize = tamanho, FontWeight = peso, TextWrapping = TextWrapping.Wrap };
+        if (margem is { } m) tb.Margin = m;
+        Cor(tb, TextBlock.ForegroundProperty, chaveCor);
+        return tb;
+    }
+
+    static SolidColorBrush CorFixa(string hex)
+    {
+        var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        b.Freeze();
+        return b;
     }
 
     // escolhidos null = os marcados na tela (clique em "Buscar por DPS"); o harness passa a lista direto.
@@ -649,6 +924,7 @@ public partial class JanelaOverlay : Window
         ListaMods.Children.Clear();
         ListaMods.Visibility = Visibility.Collapsed;
         PainelDps.Visibility = Visibility.Collapsed;
+        PainelCraft.Visibility = Visibility.Collapsed;
         PainelSeletores.Visibility = Visibility.Collapsed;
         PainelBotoes.Visibility = Visibility.Collapsed;
         TxtDica.Text = Dica();

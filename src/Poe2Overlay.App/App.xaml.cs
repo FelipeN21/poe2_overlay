@@ -58,6 +58,7 @@ public partial class AppOverlay : Application
         }
 
         Config = Configuracao.Carregar(args.PastaConfig, msg => RegistrarErro(new Exception(msg)));
+        Nucleo.Craft.AssistenteCraft.CarregarRegras(Config.Pasta);
         Janela = new JanelaOverlay(Config, args.ForaDaTela);
 
         // O harness aponta para um trade falso local (--trade-url); senão, o site oficial.
